@@ -1,0 +1,127 @@
+import { createContext, useState, useEffect, useContext } from 'react';
+import api from '../services/api';
+
+const AuthContext = createContext(null);
+
+// Returns the home route for each role after login/registration
+export const getRoleHomePath = (role) => {
+  switch (role) {
+    case 'admin':
+      return '/admin';
+    case 'driver':
+      return '/driver';
+    case 'bus_operator':
+      return '/operator';
+    case 'user':
+    default:
+      return '/rider';
+  }
+};
+
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const checkUserLoggedIn = async () => {
+      const storedToken = localStorage.getItem('token');
+      const storedUser = localStorage.getItem('user');
+
+      if (storedToken && storedUser) {
+        try {
+          const response = await api.get('/auth/me');
+          setUser(response.data.data);
+          localStorage.setItem('user', JSON.stringify(response.data.data));
+        } catch (error) {
+          console.error('Session expired or token invalid', error);
+          logout();
+        }
+      }
+      setLoading(false);
+    };
+
+    checkUserLoggedIn();
+  }, []);
+
+  const login = async (email, password) => {
+    setLoading(true);
+    try {
+      const response = await api.post('/auth/login', { email, password });
+      const { token, ...userData } = response.data.data;
+
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(userData));
+      setUser(userData);
+
+      return { success: true, user: userData };
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Login failed'
+      };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Supports registering as Rider (user), Driver, or Bus Operator
+  const register = async (nameOrPayload, email, password) => {
+    setLoading(true);
+    try {
+      const payload =
+        typeof nameOrPayload === 'object'
+          ? nameOrPayload
+          : { name: nameOrPayload, email, password };
+      const response = await api.post('/auth/register', payload);
+      const { token, ...userData } = response.data.data;
+
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(userData));
+      setUser(userData);
+
+      return { success: true, user: userData };
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Registration failed'
+      };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateProfile = async (payload) => {
+    try {
+      const response = await api.put('/auth/me', payload);
+      const updatedUser = response.data.data;
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      setUser(updatedUser);
+      return { success: true, user: updatedUser };
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Failed to update profile'
+      };
+    }
+  };
+
+  const logout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setUser(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, loading, login, register, updateProfile, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};

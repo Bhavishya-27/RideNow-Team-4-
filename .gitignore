@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+StarterPack/server/node_modules/
+StarterPack/client/node_modules/
+
+# Environment variables
+.env
+StarterPack/server/.env
+StarterPack/client/.env
+
+# Production builds
+dist/
+StarterPack/client/dist/
+
+# Uploaded files (keep directory placeholder)
+StarterPack/server/uploads/*
+!StarterPack/server/uploads/.gitkeep
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
